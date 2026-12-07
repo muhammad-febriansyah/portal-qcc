@@ -31,9 +31,9 @@ class ConfirmProjectTeam
      *
      * @throws ValidationException
      */
-    public function handle(Project $project, TeamMatchingRun $run, array $members, int $picId, User $actor): void
+    public function handle(Project $project, TeamMatchingRun $run, array $members, User $actor): void
     {
-        DB::transaction(function () use ($project, $run, $members, $picId, $actor): void {
+        DB::transaction(function () use ($project, $run, $members, $actor): void {
             $lockedProject = Project::query()->whereKey($project->id)->lockForUpdate()->firstOrFail();
 
             if (! $lockedProject->proposal_status->allowsTeamFormation()) {
@@ -60,24 +60,34 @@ class ConfirmProjectTeam
                 throw ValidationException::withMessages(['team' => 'Informasi proposal atau kebutuhan kompetensi berubah. Perbarui rekomendasi dan konfirmasi tim kembali.']);
             }
 
+            $isLockedTeamLeader = $actor->hasRole('Team Leader') && ! $actor->can('projects.viewAny');
+
             $eligible = [
                 ...array_column($run->candidate_snapshot_json['candidates'] ?? [], 'candidate_user_id'),
                 ...array_column($this->currentTeam($project), 'user_id'),
+                ...($isLockedTeamLeader ? [$actor->id] : []),
             ];
 
             if (array_diff(array_column($members, 'user_id'), $eligible) !== []) {
                 throw ValidationException::withMessages(['members' => ['Ada anggota yang bukan dari daftar kandidat rekomendasi ini.']]);
             }
 
-            if (! in_array($picId, array_map('intval', array_column($members, 'user_id')), true)) {
-                throw ValidationException::withMessages(['pic_id' => 'PIC proposal harus dipilih dari anggota tim yang dikonfirmasi.']);
+            if ($isLockedTeamLeader) {
+                $actorIsLeader = collect($members)->contains(
+                    fn (array $member): bool => (int) $member['user_id'] === $actor->id && $member['role_in_project'] === 'LEADER',
+                );
+                $otherHasLeaderRole = collect($members)->contains(
+                    fn (array $member): bool => (int) $member['user_id'] !== $actor->id && $member['role_in_project'] === 'LEADER',
+                );
+
+                if (! $actorIsLeader || $otherHasLeaderRole) {
+                    throw ValidationException::withMessages(['members' => ['Anda otomatis menjadi leader tim. Pilih anggota lainnya sebagai Anggota.']]);
+                }
             }
 
             $before = $this->currentTeam($project);
-            $beforePicId = $lockedProject->pic_id;
 
             $this->replace->handle($project, $members);
-            $lockedProject->forceFill(['pic_id' => $picId])->save();
 
             $suggested = collect($run->output_json['recommended_members'] ?? [])
                 ->map(fn (array $member): string => $member['user_id'].':'.$member['proposed_role'])->sort()->values()->all();
@@ -90,10 +100,9 @@ class ConfirmProjectTeam
             $this->audit->record(
                 'team_matching.confirmed',
                 $run,
-                before: ['team' => $before, 'pic_id' => $beforePicId],
+                before: ['team' => $before],
                 after: [
                     'team' => $this->currentTeam($project),
-                    'pic_id' => $picId,
                     'source' => $isManual ? 'MANUAL' : 'AI',
                     'changed_from_ai' => ! $isManual && $suggested !== $chosen,
                 ],

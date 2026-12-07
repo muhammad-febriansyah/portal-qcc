@@ -42,6 +42,7 @@ export type TeamPanelPerson = {
 
 type Props = {
     embedded?: boolean;
+    lockedLeaderId?: number | null;
     picks: TeamPick[];
     people: Map<number, TeamPanelPerson>;
     problems: string[];
@@ -67,6 +68,7 @@ const roleItems = [
  */
 export function TeamPanel({
     embedded = false,
+    lockedLeaderId = null,
     picks,
     people,
     problems,
@@ -109,37 +111,50 @@ export function TeamPanel({
                     </p>
                 </div>
                 <div className="ml-auto flex shrink-0 items-center gap-1">
-                    <Select
-                        value={pick.role}
-                        onValueChange={(value) =>
-                            value &&
-                            onRoleChange(pick.user_id, value as TeamRole)
-                        }
-                        items={roleItems}
-                    >
-                        <SelectTrigger
-                            aria-label={`Peran ${person?.name ?? ''}`}
-                            className="h-8 w-25 px-2 text-xs"
+                    {lockedLeaderId !== null ? (
+                        <Badge
+                            variant={isProjectLeader ? 'default' : 'secondary'}
                         >
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                            {roleItems.map((item) => (
-                                <SelectItem key={item.value} value={item.value}>
-                                    {item.label}
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                    <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label={`Keluarkan ${person?.name ?? ''} dari susunan`}
-                        onClick={() => onRemove(pick.user_id)}
-                    >
-                        <X aria-hidden="true" />
-                    </Button>
+                            {isProjectLeader ? 'Leader' : 'Anggota'}
+                        </Badge>
+                    ) : (
+                        <Select
+                            value={pick.role}
+                            onValueChange={(value) =>
+                                value &&
+                                onRoleChange(pick.user_id, value as TeamRole)
+                            }
+                            items={roleItems}
+                        >
+                            <SelectTrigger
+                                aria-label={`Peran ${person?.name ?? ''}`}
+                                className="h-8 w-25 px-2 text-xs"
+                            >
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {roleItems.map((item) => (
+                                    <SelectItem
+                                        key={item.value}
+                                        value={item.value}
+                                    >
+                                        {item.label}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    )}
+                    {pick.user_id !== lockedLeaderId && (
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label={`Keluarkan ${person?.name ?? ''} dari susunan`}
+                            onClick={() => onRemove(pick.user_id)}
+                        >
+                            <X aria-hidden="true" />
+                        </Button>
+                    )}
                 </div>
             </div>
         );

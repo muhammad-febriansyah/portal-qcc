@@ -139,12 +139,13 @@ class ProposalController extends Controller
         $manualSearch = trim((string) ($request->validate(['manual_search' => ['nullable', 'string', 'max:255']])['manual_search'] ?? ''));
         $manualResult = $manualSearch === '' ? ['candidates' => []] : $shortlist->search($project, $manualSearch, 100);
 
+        $requiredCompetencyIds = array_column($result['requirements'], 'competency_id');
+
         return Inertia::render('proposals/candidates', [
             'proposal' => [
                 'id' => $project->id,
                 'code' => sprintf('PRP-%04d', $project->id),
                 'title' => $project->title,
-                'pic_id' => $project->pic_id,
             ],
             'requirements' => $result['requirements'],
             'candidates' => $result['candidates'],
@@ -157,7 +158,8 @@ class ProposalController extends Controller
                 'can_manage' => $request->user()->can('system-settings.manage'),
             ],
             'matching' => $this->latestMatching($project, $fingerprint),
-            'team' => $this->currentTeam($project, array_column($result['requirements'], 'competency_id'), $picItems),
+            'team' => $this->currentTeam($project, $requiredCompetencyIds, $picItems),
+            'locked_leader' => $this->lockedLeader($request->user(), $requiredCompetencyIds),
             'can_edit_team' => $hasTeam === false,
             'can_manage_approved_team' => $hasTeam,
         ]);
@@ -171,7 +173,6 @@ class ProposalController extends Controller
             'batch:id,name,starts_on',
             'proposer:id,name,organization_id',
             'proposer.organization:id,name',
-            'pic:id,name',
             'attachments:id,project_id,original_name,mime_type,size_bytes,scan_status,created_at',
             'reviewDecisions.actor:id,name',
         ]);
@@ -191,7 +192,6 @@ class ProposalController extends Controller
                 'batch' => $project->batch?->name,
                 'batch_starts_on' => $project->batch?->starts_on?->toDateString(),
                 'proposer' => $project->proposer?->name,
-                'pic' => $project->pic?->name,
                 'organization' => $project->proposer?->organization?->name,
                 'status' => $project->proposal_status->value,
                 'status_label' => $project->proposal_status->label(),
@@ -303,7 +303,7 @@ class ProposalController extends Controller
                     'output_json' => ['recommended_members' => [], 'rule_problems' => [], 'team_gaps' => [], 'cautions' => [], 'mitigations' => []],
                 ])->save();
 
-                $confirm->handle($project, $run, $request->validated('members'), $request->integer('pic_id'), $request->user());
+                $confirm->handle($project, $run, $request->validated('members'), $request->user());
             });
 
             Inertia::flash('toast', ['type' => 'success', 'message' => 'Tim proposal berhasil dikonfirmasi.']);
@@ -315,7 +315,6 @@ class ProposalController extends Controller
             $project,
             TeamMatchingRun::query()->findOrFail($request->integer('run_id')),
             $request->validated('members'),
-            $request->integer('pic_id'),
             $request->user(),
         );
 
@@ -385,6 +384,49 @@ class ProposalController extends Controller
             'target_date' => $planned->get($step->value)['target_date'] ?? null,
             'deliverable' => $planned->get($step->value)['deliverable'] ?? null,
         ], QccStep::proposalSteps());
+    }
+
+    /**
+     * When a Team Leader forms a team for their own proposal, they are automatically the
+     * leader and only pick the other members.
+     *
+     * @param  list<int>  $requiredCompetencyIds
+     * @return array{
+     *     user_id: int,
+     *     name: string,
+     *     organization: string,
+     *     organization_id: int|null,
+     *     competencies: list<array{competency_id: int, self_level: int}>
+     * }|null
+     */
+    private function lockedLeader(User $user, array $requiredCompetencyIds): ?array
+    {
+        if (! $user->hasRole('Team Leader') || $user->can('projects.viewAny')) {
+            return null;
+        }
+
+        $user->loadMissing('organization:id,name');
+
+        $competencies = $requiredCompetencyIds === []
+            ? []
+            : MemberCompetency::query()
+                ->where('user_id', $user->id)
+                ->whereIn('competency_id', $requiredCompetencyIds)
+                ->get(['competency_id', 'self_level'])
+                ->map(fn (MemberCompetency $row): array => [
+                    'competency_id' => $row->competency_id,
+                    'self_level' => $row->self_level,
+                ])
+                ->values()
+                ->all();
+
+        return [
+            'user_id' => $user->id,
+            'name' => $user->name,
+            'organization' => $user->organization?->name ?? '',
+            'organization_id' => $user->organization_id,
+            'competencies' => $competencies,
+        ];
     }
 
     /**
