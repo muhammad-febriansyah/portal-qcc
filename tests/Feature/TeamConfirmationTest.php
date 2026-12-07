@@ -68,11 +68,8 @@ function activeMembers(Project $project): array
 /** @param list<array{0:int,1:string}> $team */
 function teamPayload(TeamMatchingRun $run, array $team): array
 {
-    $leader = collect($team)->first(fn (array $pick): bool => $pick[1] === 'LEADER') ?? $team[0];
-
     return [
         'run_id' => $run->id,
-        'pic_id' => $leader[0],
         'members' => array_map(fn ($pick) => ['user_id' => $pick[0], 'role_in_project' => $pick[1]], $team),
     ];
 }
@@ -97,11 +94,9 @@ it('confirms the AI suggestion as the active team and records who did it', funct
     $log = AuditLog::query()->where('event', 'team_matching.confirmed')->first();
 
     expect(activeMembers($this->project))->toBe([[$this->a->id, 'LEADER'], [$this->b->id, 'MEMBER']])
-        ->and($this->project->fresh()->pic_id)->toBe($this->a->id)
         ->and($run->confirmed_by)->toBe($this->reviewer->id)->and($run->confirmed_at)->not->toBeNull()
         ->and($log->actor_id)->toBe($this->reviewer->id)
         ->and($log->after_json['changed_from_ai'])->toBeFalse()
-        ->and($log->after_json['pic_id'])->toBe($this->a->id)
         ->and($this->a->fresh()->getRoleNames()->all())->toBe(['SIMer / Member']);
 });
 
@@ -127,7 +122,6 @@ it('uses confirmed project roles for access while preserving account roles', fun
 it('lets Owner QCC form a team manually without an AI run', function () {
     $this->actingAs($this->reviewer)->post($this->url, [
         'manual' => true,
-        'pic_id' => $this->a->id,
         'members' => [
             ['user_id' => $this->a->id, 'role_in_project' => 'LEADER'],
             ['user_id' => $this->b->id, 'role_in_project' => 'MEMBER'],
@@ -146,7 +140,6 @@ it('lets Owner QCC form a team manually without an AI run', function () {
 it('keeps the AI suggestion usable when a manual team is refused', function () {
     $this->actingAs($this->reviewer)->post($this->url, [
         'manual' => true,
-        'pic_id' => $this->a->id,
         'members' => [
             ['user_id' => $this->a->id, 'role_in_project' => 'LEADER'],
             ['user_id' => $this->b->id, 'role_in_project' => 'LEADER'],
@@ -163,16 +156,50 @@ it('keeps the AI suggestion usable when a manual team is refused', function () {
     expect(activeMembers($this->project))->toHaveCount(2);
 });
 
-it('requires the proposal PIC to be one of the selected team members', function () {
-    $this->actingAs($this->reviewer)->post($this->url, [
-        ...teamPayload($this->run, [[$this->a->id, 'LEADER'], [$this->b->id, 'MEMBER']]),
-        'pic_id' => $this->c->id,
-    ])->assertSessionHasErrors('pic_id');
+it('locks a Team Leader as the project leader when forming their own team', function () {
+    $leaderOrg = Organization::factory()->create(['is_active' => true]);
+    $teamLeader = User::factory()->create([
+        'name' => 'Naomi',
+        'organization_id' => $leaderOrg->id,
+    ]);
+    $teamLeader->assignRole(Role::findOrCreate('Team Leader', 'web'));
+    $teamLeader->givePermissionTo(Permission::findOrCreate('projects.view', 'web'));
+    $this->project->forceFill(['proposer_id' => $teamLeader->id])->save();
 
-    expect(activeMembers($this->project))->toBe([])
-        ->and($this->project->fresh()->pic_id)->toBeNull()
-        ->and($this->run->fresh()->confirmed_at)->toBeNull()
-        ->and(AuditLog::query()->where('event', 'team_matching.confirmed')->count())->toBe(0);
+    $this->actingAs($teamLeader)->get(route('proposals.candidates', $this->project))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('locked_leader.user_id', $teamLeader->id)
+            ->where('locked_leader.name', 'Naomi')
+            ->where('locked_leader.organization_id', $leaderOrg->id));
+
+    $this->actingAs($this->reviewer)->get(route('proposals.candidates', $this->project))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('locked_leader', null));
+
+    // Team Leader cannot assign someone else as leader.
+    $this->actingAs($teamLeader)->post($this->url, [
+        'manual' => true,
+        'members' => [
+            ['user_id' => $this->a->id, 'role_in_project' => 'LEADER'],
+            ['user_id' => $this->b->id, 'role_in_project' => 'MEMBER'],
+        ],
+    ])->assertSessionHasErrors('members');
+
+    expect(activeMembers($this->project))->toBe([]);
+
+    // Team Leader can confirm themselves as leader with selected members even without matching competencies.
+    $this->actingAs($teamLeader)->post($this->url, [
+        'manual' => true,
+        'members' => [
+            ['user_id' => $teamLeader->id, 'role_in_project' => 'LEADER'],
+            ['user_id' => $this->a->id, 'role_in_project' => 'MEMBER'],
+        ],
+    ])->assertRedirect()->assertSessionHasNoErrors();
+
+    expect(activeMembers($this->project))->toEqualCanonicalizing([
+        [$teamLeader->id, 'LEADER'],
+        [$this->a->id, 'MEMBER'],
+    ]);
 });
 
 it('confirms a team the person changed by hand and says so in the audit log', function () {

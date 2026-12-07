@@ -258,7 +258,7 @@ export function ApprovedTeamPanel({
                         </AlertDialogTitle>
                         <AlertDialogDescription>
                             {pending?.kind === 'leader'
-                                ? 'Leader saat ini menjadi anggota biasa. PIC proposal tidak berubah.'
+                                ? 'Leader saat ini menjadi anggota biasa.'
                                 : 'Perubahan langsung berlaku dan tercatat di audit log. Tim tetap harus memenuhi aturan: minimal 2 LOB/Divisi dan tepat 1 leader.'}
                         </AlertDialogDescription>
                     </AlertDialogHeader>

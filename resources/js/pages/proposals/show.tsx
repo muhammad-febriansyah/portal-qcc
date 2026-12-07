@@ -60,7 +60,6 @@ type Proposal = {
     title: string;
     batch: string | null;
     proposer: string | null;
-    pic: string | null;
     organization: string | null;
     status: string;
     status_label: string;
@@ -411,10 +410,6 @@ export default function ProposalShow({ proposal }: Props) {
                                         <DetailField
                                             label="Pengaju"
                                             value={proposal.proposer}
-                                        />
-                                        <DetailField
-                                            label="PIC proposal"
-                                            value={proposal.pic}
                                         />
                                         <DetailField
                                             label="LOB / Divisi"

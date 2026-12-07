@@ -42,14 +42,6 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import {
-    Select,
-    SelectContent,
-    SelectGroup,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
@@ -184,12 +176,19 @@ const failureMessages: Record<string, string> = {
 const MATCHING_QUEUE_TIMEOUT_SECONDS = 120;
 const MATCHING_PROCESSING_TIMEOUT_SECONDS = 180;
 
+type LockedLeader = {
+    user_id: number;
+    name: string;
+    organization: string;
+    organization_id: number | null;
+    competencies: TeamCandidate['competencies'];
+};
+
 type Props = {
     proposal: {
         id: number;
         code: string;
         title: string;
-        pic_id: number | null;
     };
     requirements: TeamRequirement[];
     candidates: Candidate[];
@@ -199,6 +198,7 @@ type Props = {
     ai: Ai;
     matching: Matching;
     team: CurrentTeamMember[];
+    locked_leader: LockedLeader | null;
     can_edit_team: boolean;
     can_manage_approved_team: boolean;
 };
@@ -559,6 +559,7 @@ export default function ProposalCandidates({
     ai,
     matching,
     team,
+    locked_leader,
     can_edit_team,
     can_manage_approved_team,
 }: Props) {
@@ -568,7 +569,6 @@ export default function ProposalCandidates({
     const [teamBusyUserId, setTeamBusyUserId] = useState<number | null>(null);
     const [manualMode, setManualMode] = useState(false);
     const [stalledDialogOpen, setStalledDialogOpen] = useState(false);
-    const [picId, setPicId] = useState<number | null>(null);
     const [searchText, setSearchText] = useState(manual_search);
     const [candidateSearch, setCandidateSearch] = useState('');
     const [approvedSearch, setApprovedSearch] = useState('');
@@ -643,16 +643,31 @@ export default function ProposalCandidates({
         return () => window.clearTimeout(timer);
     }, [manualMode, proposal.id, searchText]);
 
+    const applyLockedLeader = (list: TeamPick[]): TeamPick[] => {
+        if (!locked_leader) {
+            return list;
+        }
+
+        const others = list
+            .filter((pick) => pick.user_id !== locked_leader.user_id)
+            .slice(0, MAX_TEAM_MEMBERS - 1)
+            .map((pick) => ({ user_id: pick.user_id, role: 'MEMBER' as const }));
+
+        return [{ user_id: locked_leader.user_id, role: 'LEADER' }, ...others];
+    };
+
     const aiPicks = useMemo<TeamPick[]>(
         () =>
-            isReady
-                ? matching.members.map((member) => ({
-                      user_id: member.user_id,
-                      role: member.proposed_role,
-                  }))
-                : [],
+            applyLockedLeader(
+                isReady
+                    ? matching.members.map((member) => ({
+                          user_id: member.user_id,
+                          role: member.proposed_role,
+                      }))
+                    : [],
+            ),
         // eslint-disable-next-line react-hooks/exhaustive-deps
-        [matching?.id, matching?.status],
+        [matching?.id, matching?.status, locked_leader?.user_id],
     );
     const [picks, setPicks] = useState<TeamPick[]>(aiPicks);
 
@@ -708,8 +723,20 @@ export default function ProposalCandidates({
             }
         }
 
+        if (
+            locked_leader &&
+            !map.has(locked_leader.user_id) &&
+            locked_leader.organization_id !== null
+        ) {
+            map.set(locked_leader.user_id, {
+                user_id: locked_leader.user_id,
+                organization_id: locked_leader.organization_id,
+                competencies: locked_leader.competencies,
+            });
+        }
+
         return map;
-    }, [candidates, manualCandidateCache, matching, team]);
+    }, [candidates, manualCandidateCache, matching, team, locked_leader]);
 
     const people = useMemo(() => {
         const map = new Map<number, TeamPanelPerson>();
@@ -740,23 +767,28 @@ export default function ProposalCandidates({
             }
         }
 
+        if (locked_leader && !map.has(locked_leader.user_id)) {
+            map.set(locked_leader.user_id, {
+                user_id: locked_leader.user_id,
+                name: locked_leader.name,
+                organization: locked_leader.organization,
+            });
+        }
+
         return map;
-    }, [candidates, manualCandidateCache, matching, team]);
+    }, [candidates, manualCandidateCache, matching, team, locked_leader]);
 
     const problems = checkTeam(picks, candidateMap);
     const gaps = teamGaps(picks, candidateMap, requirements);
     const hasAiSuggestion = isReady && matching?.source === 'AI';
     const changedFromAi = hasAiSuggestion && !sameTeam(picks, aiPicks);
     const serverErrors = Object.entries(errors)
-        .filter(
-            ([key]) =>
-                key === 'team' || key === 'pic_id' || key.startsWith('members'),
-        )
+        .filter(([key]) => key === 'team' || key.startsWith('members'))
         .map(([, message]) => message);
 
     function togglePick(userId: number): void {
-        if (picId === userId && picks.some((pick) => pick.user_id === userId)) {
-            setPicId(null);
+        if (locked_leader && userId === locked_leader.user_id) {
+            return;
         }
 
         setPicks((current) => {
@@ -764,7 +796,9 @@ export default function ProposalCandidates({
                 return current.filter((pick) => pick.user_id !== userId);
             }
 
-            const hasLeader = current.some((pick) => pick.role === 'LEADER');
+            const hasLeader =
+                locked_leader !== null ||
+                current.some((pick) => pick.role === 'LEADER');
 
             return [
                 ...current,
@@ -774,6 +808,10 @@ export default function ProposalCandidates({
     }
 
     function changeRole(userId: number, role: TeamRole): void {
+        if (locked_leader !== null) {
+            return;
+        }
+
         setPicks((current) =>
             current.map((pick) =>
                 pick.user_id === userId ? { ...pick, role } : pick,
@@ -857,7 +895,7 @@ export default function ProposalCandidates({
     }
 
     function confirmTeam(): void {
-        if ((!matching && !manualMode) || picId === null) {
+        if (!matching && !manualMode) {
             return;
         }
 
@@ -866,7 +904,6 @@ export default function ProposalCandidates({
             {
                 run_id: manualMode ? undefined : matching?.id,
                 manual: manualMode,
-                pic_id: picId,
                 members: picks.map((pick) => ({
                     user_id: pick.user_id,
                     role_in_project: pick.role,
@@ -883,17 +920,13 @@ export default function ProposalCandidates({
 
     function startManualTeam(): void {
         setManualMode(true);
-        if (
-            picId !== null &&
-            !team.some((member) => member.user_id === picId)
-        ) {
-            setPicId(null);
-        }
         setPicks(
-            team.map((member) => ({
-                user_id: member.user_id,
-                role: member.role === 'LEADER' ? 'LEADER' : 'MEMBER',
-            })),
+            applyLockedLeader(
+                team.map((member) => ({
+                    user_id: member.user_id,
+                    role: member.role === 'LEADER' ? 'LEADER' : 'MEMBER',
+                })),
+            ),
         );
     }
 
@@ -1052,6 +1085,8 @@ export default function ProposalCandidates({
                     const picked = picks.some(
                         (pick) => pick.user_id === item.candidate.user_id,
                     );
+                    const isLockedLeader =
+                        locked_leader?.user_id === item.candidate.user_id;
 
                     return (
                         <div className="flex min-w-max items-center gap-2">
@@ -1073,14 +1108,19 @@ export default function ProposalCandidates({
                                     variant={picked ? 'secondary' : 'default'}
                                     size="sm"
                                     disabled={
-                                        !picked &&
-                                        picks.length >= MAX_TEAM_MEMBERS
+                                        isLockedLeader ||
+                                        (!picked &&
+                                            picks.length >= MAX_TEAM_MEMBERS)
                                     }
                                     onClick={() =>
                                         togglePick(item.candidate.user_id)
                                     }
                                 >
-                                    {picked ? 'Di susunan' : 'Tambah'}
+                                    {isLockedLeader
+                                        ? 'Leader'
+                                        : picked
+                                          ? 'Di susunan'
+                                          : 'Tambah'}
                                 </Button>
                             )}
                         </div>
@@ -1088,7 +1128,7 @@ export default function ProposalCandidates({
                 },
             },
         ],
-        [canEdit, picks, requirements.length, togglePick],
+        [canEdit, locked_leader?.user_id, picks, requirements.length, togglePick],
     );
     /** Manual search has no AI suggestion, so the suggested-role column is left out. */
     const manualCandidateColumns = useMemo(
@@ -1200,79 +1240,12 @@ export default function ProposalCandidates({
                     )}
                 </section>
                 <div className="grid content-start gap-4">
-                    <div className="grid gap-2 rounded-xl border bg-background p-4">
-                        <label
-                            htmlFor="proposal-pic"
-                            className="text-sm font-medium"
-                        >
-                            PIC proposal{' '}
-                            <span className="text-destructive">*</span>
-                        </label>
-                        <Select
-                            value={picId?.toString() ?? ''}
-                            onValueChange={(value) =>
-                                setPicId(value ? Number(value) : null)
-                            }
-                            items={picks.map((pick) => ({
-                                value: String(pick.user_id),
-                                label:
-                                    people.get(pick.user_id)?.name ??
-                                    String(pick.user_id),
-                            }))}
-                            disabled={picks.length === 0 || confirming}
-                        >
-                            <SelectTrigger
-                                id="proposal-pic"
-                                aria-invalid={Boolean(errors.pic_id)}
-                            >
-                                <SelectValue placeholder="Pilih dari anggota tim" />
-                            </SelectTrigger>
-                            <SelectContent
-                                align="start"
-                                className="w-full min-w-0"
-                            >
-                                <SelectGroup>
-                                    {picks.map((pick) => (
-                                        <SelectItem
-                                            key={pick.user_id}
-                                            value={String(pick.user_id)}
-                                        >
-                                            {people.get(pick.user_id)?.name ??
-                                                `#${pick.user_id}`}{' '}
-                                            ·{' '}
-                                            {pick.role === 'LEADER'
-                                                ? 'Leader'
-                                                : 'Anggota'}
-                                        </SelectItem>
-                                    ))}
-                                </SelectGroup>
-                            </SelectContent>
-                        </Select>
-                        <p className="text-xs text-muted-foreground">
-                            Penanggung jawab proposal harus anggota tim yang
-                            dikonfirmasi.
-                        </p>
-                        {errors.pic_id && (
-                            <p
-                                role="alert"
-                                className="text-sm text-destructive"
-                            >
-                                {errors.pic_id}
-                            </p>
-                        )}
-                    </div>
                     <TeamPanel
                         embedded
+                        lockedLeaderId={locked_leader?.user_id ?? null}
                         picks={picks}
                         people={people}
-                        problems={
-                            picId === null
-                                ? [
-                                      ...problems,
-                                      'Pilih PIC proposal dari anggota tim.',
-                                  ]
-                                : problems
-                        }
+                        problems={problems}
                         gaps={gaps}
                         changedFromAi={changedFromAi}
                         hasAiSuggestion={hasAiSuggestion}
@@ -1357,7 +1330,8 @@ export default function ProposalCandidates({
                             picked={picked}
                             canPick={canEdit}
                             pickDisabled={
-                                !picked && picks.length >= MAX_TEAM_MEMBERS
+                                locked_leader?.user_id === candidate.user_id ||
+                                (!picked && picks.length >= MAX_TEAM_MEMBERS)
                             }
                             onTogglePick={() => togglePick(candidate.user_id)}
                         />
