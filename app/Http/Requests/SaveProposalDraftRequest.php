@@ -34,7 +34,7 @@ class SaveProposalDraftRequest extends FormRequest
     /** @return array<string, ValidationRule|array<mixed>|string> */
     public function rules(): array
     {
-        $timelineSize = count(QccStep::proposalSteps());
+        $timelineSize = count(QccStep::cases());
 
         $rules = [
             'batch_id' => ['required', 'integer'],
@@ -123,7 +123,7 @@ class SaveProposalDraftRequest extends FormRequest
             'step_timeline' => 'timeline',
         ];
 
-        foreach (QccStep::proposalSteps() as $index => $step) {
+        foreach (QccStep::cases() as $index => $step) {
             $attributes["step_start_dates.{$index}"] = "tanggal mulai step {$step->value}";
             $attributes["step_timeline.{$index}"] = "target selesai step {$step->value}";
             $attributes["step_deliverables.{$index}"] = "deliverable step {$step->value}";
@@ -141,9 +141,9 @@ class SaveProposalDraftRequest extends FormRequest
             'max' => ':Attribute maksimal :max karakter.',
             'date_format' => ':Attribute harus berupa tanggal yang valid.',
             'theme_category.enum' => 'Pilih kategori tema dari daftar.',
-            'step_start_dates.size' => 'Isi tanggal mulai untuk semua 5 step QCC.',
+            'step_start_dates.size' => 'Isi tanggal mulai untuk semua 8 step QCC.',
             'step_start_dates.*.required' => ':Attribute wajib diisi.',
-            'step_timeline.size' => 'Isi target selesai untuk semua 5 step QCC.',
+            'step_timeline.size' => 'Isi target selesai untuk semua 8 step QCC.',
             'step_timeline.*.required' => ':Attribute wajib diisi.',
             'wizard_step.between' => 'Langkah proposal tidak valid.',
         ];

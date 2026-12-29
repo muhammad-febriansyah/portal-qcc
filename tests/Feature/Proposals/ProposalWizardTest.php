@@ -44,8 +44,8 @@ function proposalDraftPayload(QccBatch $batch, array $overrides = []): array
         'target' => '',
         'scope' => '',
         'cost_projection' => '',
-        'step_start_dates' => array_fill(0, count(QccStep::proposalSteps()), ''),
-        'step_timeline' => array_fill(0, count(QccStep::proposalSteps()), ''),
+        'step_start_dates' => array_fill(0, count(QccStep::cases()), ''),
+        'step_timeline' => array_fill(0, count(QccStep::cases()), ''),
         'wizard_step' => 1,
         'advance' => false,
         ...$overrides,
@@ -67,7 +67,7 @@ it('creates and resumes a proposal draft with its saved wizard step', function (
             ->where('themeCategories.0.label', 'Employment Compliance & Workforce Protection')
             ->where('themeCategories.0.description', 'Kepatuhan hubungan kerja, perlindungan hak pekerja, administrasi ketenagakerjaan, dan pengelolaan dokumen.')
             ->where('themeCategories.4.label', 'Employee Welfare, Safety & Sustainability')
-            ->has('qccSteps', 5)
+            ->has('qccSteps', 8)
             ->where('qccSteps.4.name', 'Membuat Rencana Perbaikan'));
 
     $response = $this->post(route('proposals.store'), proposalDraftPayload($batch, [
@@ -215,7 +215,7 @@ it('advances past the cost projection without it being filled in', function () {
     expect($project->fresh()->wizard_step)->toBe(5);
 });
 
-it('requires a start and target date for QCC steps 1 to 5 only before advancing', function () {
+it('requires a start and target date for all eight QCC steps only before advancing', function () {
     $user = proposalWizardCreator();
     $project = Project::factory()->create(['proposer_id' => $user->id, 'wizard_step' => 5]);
 
@@ -224,8 +224,8 @@ it('requires a start and target date for QCC steps 1 to 5 only before advancing'
             'wizard_step' => 5,
             'advance' => true,
         ]))
-        ->assertSessionHasErrors(['step_start_dates.0', 'step_start_dates.4', 'step_timeline.0', 'step_timeline.4'])
-        ->assertSessionDoesntHaveErrors(['learning_goals', 'step_start_dates.5', 'step_timeline.7']);
+        ->assertSessionHasErrors(['step_start_dates.0', 'step_start_dates.7', 'step_timeline.0', 'step_timeline.7'])
+        ->assertSessionDoesntHaveErrors(['learning_goals']);
 
     expect($project->fresh()->wizard_step)->toBe(5);
 });
@@ -233,8 +233,8 @@ it('requires a start and target date for QCC steps 1 to 5 only before advancing'
 it('stores overlapping step timelines and refuses a step that finishes before it starts', function () {
     $user = proposalWizardCreator();
     $project = Project::factory()->create(['proposer_id' => $user->id, 'wizard_step' => 5]);
-    $startDates = array_map(fn (QccStep $step): string => now()->addWeeks($step->value - 1)->toDateString(), QccStep::proposalSteps());
-    $dates = array_map(fn (QccStep $step): string => now()->addWeeks($step->value)->toDateString(), QccStep::proposalSteps());
+    $startDates = array_map(fn (QccStep $step): string => now()->addWeeks($step->value - 1)->toDateString(), QccStep::cases());
+    $dates = array_map(fn (QccStep $step): string => now()->addWeeks($step->value)->toDateString(), QccStep::cases());
     // Steps 3 and 4 run at the same time, which is allowed.
     $startDates[3] = $startDates[2];
     $dates[3] = $dates[2];
@@ -250,7 +250,7 @@ it('stores overlapping step timelines and refuses a step that finishes before it
         ->patch(route('proposals.update', $project), [...$payload, 'step_timeline' => $finishesBeforeStart])
         ->assertSessionHasErrors(['step_timeline.4' => 'Target selesai step 5 tidak boleh lebih awal dari tanggal mulainya.']);
 
-    $deliverables = array_fill(0, count(QccStep::proposalSteps()), '');
+    $deliverables = array_fill(0, count(QccStep::cases()), '');
     $deliverables[0] = '  Tema dan data awal  ';
 
     $this->patch(route('proposals.update', $project), [...$payload, 'step_timeline' => $dates, 'step_deliverables' => $deliverables])
@@ -263,15 +263,15 @@ it('stores overlapping step timelines and refuses a step that finishes before it
             'start_date' => $startDates[$step->value - 1],
             'target_date' => $dates[$step->value - 1],
             'deliverable' => $step === QccStep::Theme ? 'Tema dan data awal' : null,
-        ], QccStep::proposalSteps()));
+        ], QccStep::cases()));
 
     $this->get(route('proposals.edit', $project))
         ->assertInertia(fn (Assert $page) => $page
             ->where('project.step_deliverables.0', 'Tema dan data awal')
             ->where('project.step_start_dates.3', $startDates[3])
-            ->where('project.step_timeline.4', $dates[4])
-            ->has('project.step_timeline', 5)
-            ->has('qccSteps', 5));
+            ->where('project.step_timeline.7', $dates[7])
+            ->has('project.step_timeline', 8)
+            ->has('qccSteps', 8));
 });
 
 it('requires at least one competency need before advancing to the preview', function () {
@@ -413,7 +413,7 @@ it('lets SIMer submit without a team and tells them Owner QCC will form it', fun
             'step_number' => $step->value,
             'start_date' => now()->addWeeks($step->value - 1)->toDateString(),
             'target_date' => now()->addWeeks($step->value)->toDateString(),
-        ], QccStep::proposalSteps()),
+        ], QccStep::cases()),
     ]);
     DB::table('project_requirements')->insert([
         'project_id' => $project->id,
@@ -429,7 +429,7 @@ it('lets SIMer submit without a team and tells them Owner QCC will form it', fun
             ->where('proposal.team_confirmed', false)
             ->where('proposal.can_submit', true)
             ->where('proposal.cost_projection', 'Tidak ada biaya')
-            ->has('proposal.step_timeline', 5)
+            ->has('proposal.step_timeline', 8)
             ->where('proposal.team_status_message', null));
 
     $this->post(route('proposals.submit', $project))->assertSessionHasNoErrors();

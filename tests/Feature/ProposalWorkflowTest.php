@@ -50,7 +50,7 @@ function preparedProposal(): array
             'step_number' => $step->value,
             'start_date' => now()->addWeeks($step->value - 1)->toDateString(),
             'target_date' => now()->addWeeks($step->value)->toDateString(),
-        ], QccStep::proposalSteps()),
+        ], QccStep::cases()),
     ]);
     DB::table('project_requirements')->insert([
         'project_id' => $project->id,
@@ -133,9 +133,7 @@ test('proposal can be submitted revised resubmitted and approved with visible hi
         ->and($proposer->notifications()->where('data->decision', 'REQUEST_REVISION')->value('data')['message'])->toContain('Feedback mentor: Perjelas baseline pengukuran.')
         ->and($project->fresh()->steps)->toHaveCount(8)
         ->and($project->fresh()->steps->first()->target_date?->toDateString())->toBe(now()->addWeek()->toDateString())
-        // The proposal plans steps 1 to 5; the later steps start without a target date.
-        ->and($project->fresh()->steps->firstWhere('step_number', 5)->target_date?->toDateString())->toBe(now()->addWeeks(5)->toDateString())
-        ->and($project->fresh()->steps->firstWhere('step_number', 6)->target_date)->toBeNull()
+        ->and($project->fresh()->steps->firstWhere('step_number', 8)->target_date?->toDateString())->toBe(now()->addWeeks(8)->toDateString())
         ->and(ReviewDecision::query()->where('project_id', $project->id)->count())->toBe(6);
 
     $this->actingAs($proposer)
@@ -177,7 +175,7 @@ test('proposal submission blocks a timeline without start dates', function () {
     $project->forceFill(['step_timeline_json' => array_map(fn (QccStep $step): array => [
         'step_number' => $step->value,
         'target_date' => now()->addWeeks($step->value)->toDateString(),
-    ], QccStep::proposalSteps())])->save();
+    ], QccStep::cases())])->save();
 
     $this->actingAs($proposer)
         ->post(route('proposals.submit', $project))

@@ -369,7 +369,7 @@ class ProposalController extends Controller
     }
 
     /**
-     * The steps planned in the proposal, up to the improvement plan.
+     * The eight QCC steps as planned in the proposal.
      *
      * @return list<array{step_number: int, name: string, start_date: string|null, target_date: string|null, deliverable: string|null}>
      */
@@ -383,7 +383,7 @@ class ProposalController extends Controller
             'start_date' => $planned->get($step->value)['start_date'] ?? null,
             'target_date' => $planned->get($step->value)['target_date'] ?? null,
             'deliverable' => $planned->get($step->value)['deliverable'] ?? null,
-        ], QccStep::proposalSteps());
+        ], QccStep::cases());
     }
 
     /**

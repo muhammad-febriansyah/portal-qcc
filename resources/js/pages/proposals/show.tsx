@@ -483,7 +483,7 @@ export default function ProposalShow({ proposal }: Props) {
                                     </CardTitle>
                                     <CardDescription>
                                         Rencana waktu, target selesai, dan
-                                        deliverable step 1–5 QCC.
+                                        deliverable step 1–8 QCC.
                                     </CardDescription>
                                 </CardHeader>
                                 <CardContent>
