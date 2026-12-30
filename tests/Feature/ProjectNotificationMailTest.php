@@ -135,6 +135,7 @@ test('every kind of project notice the portal sends arrives by email with its ow
     ['APPROVE', 'Proposal disetujui'],
     ['REQUEST_REVISION', 'Proposal perlu revisi'],
     ['REJECT', 'Proposal ditolak'],
+    ['RESET', 'Proposal dikembalikan ke draft'],
     ['TEAM_COMPOSITION_CONFIRMED', 'Tim proposal dikonfirmasi'],
     ['TEAM_MEMBER_ADDED', 'Ditambahkan ke tim'],
     ['TEAM_MEMBER_REMOVED', 'Dikeluarkan dari tim'],

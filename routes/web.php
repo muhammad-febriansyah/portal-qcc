@@ -60,6 +60,7 @@ Route::middleware(['auth', 'verified', 'profile.complete'])->group(function () {
     Route::post('proposals/{project}/submit', [ProposalController::class, 'submit'])->whereNumber('project')->name('proposals.submit');
     Route::post('proposals/{project}/review', [ProposalController::class, 'startReview'])->whereNumber('project')->name('proposals.review.start');
     Route::post('proposals/{project}/review/decision', [ProposalController::class, 'decide'])->whereNumber('project')->name('proposals.review.decide');
+    Route::post('proposals/{project}/reset', [ProposalController::class, 'reset'])->whereNumber('project')->name('proposals.reset');
 
     Route::get('projects/{project}/steps/{step?}', [ProjectStepController::class, 'show'])
         ->whereNumber(['project', 'step'])

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Proposals\ProposalCompleteness;
+use App\Actions\Proposals\ResetProposal;
 use App\Actions\Proposals\ReviewProposal;
 use App\Actions\Proposals\SubmitProposal;
 use App\Actions\Teams\ConfirmProjectTeam;
@@ -11,6 +12,7 @@ use App\Enums\ProposalStatus;
 use App\Enums\QccStep;
 use App\Enums\TeamMatchingStatus;
 use App\Http\Requests\ConfirmProjectTeamRequest;
+use App\Http\Requests\ResetProposalRequest;
 use App\Http\Requests\ReviewProposalDecisionRequest;
 use App\Http\Requests\SubmitProposalRequest;
 use App\Models\MemberCompetency;
@@ -243,6 +245,8 @@ class ProposalController extends Controller
                     : null,
                 'can_start_review' => $project->proposal_status === ProposalStatus::Submitted
                     && $request->user()->can('reviewProposal', $project),
+                'can_reset' => $project->proposal_status->canBeReset()
+                    && $request->user()->can('reset', $project),
                 'can_decide' => $project->proposal_status === ProposalStatus::UnderReview
                     && ($request->user()->can('reviewProposal', $project) || $request->user()->can('approveProposal', $project)),
                 'can_find_candidates' => $project->proposal_status->allowsTeamFormation()
@@ -349,6 +353,15 @@ class ProposalController extends Controller
         $review->decide($project, $request->user(), $decision, $request->validated('reason'));
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Keputusan review berhasil disimpan.']);
+
+        return to_route('proposals.show', $project);
+    }
+
+    public function reset(ResetProposalRequest $request, Project $project, ResetProposal $reset): RedirectResponse
+    {
+        $reset->handle($project, $request->user(), $request->validated('reason'));
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Proposal dikembalikan ke draft.']);
 
         return to_route('proposals.show', $project);
     }
