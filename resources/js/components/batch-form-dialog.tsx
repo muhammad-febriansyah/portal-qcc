@@ -62,7 +62,7 @@ const PHASES: PhaseField[] = [
     },
     {
         number: 3,
-        label: 'Eksekusi & Monitoring Proyek',
+        label: 'Implementasi & Monitoring Proyek',
         start: 'execution_starts_on',
         end: 'execution_ends_on',
     },

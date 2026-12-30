@@ -180,7 +180,7 @@ class ProgramDashboardOverview
         $definitions = [
             ['key' => 'registration', 'label' => 'Registrasi & Pengajuan Proposal', 'starts_on' => $batch->registration_starts_on ?? $batch->starts_on, 'ends_on' => $batch->registration_ends_on],
             ['key' => 'selection', 'label' => 'Seleksi Proposal & Pembentukan Tim', 'starts_on' => $batch->selection_starts_on, 'ends_on' => $batch->selection_ends_on],
-            ['key' => 'execution', 'label' => 'Eksekusi & Monitoring Proyek', 'starts_on' => $batch->execution_starts_on, 'ends_on' => $batch->execution_ends_on],
+            ['key' => 'execution', 'label' => 'Implementasi & Monitoring Proyek', 'starts_on' => $batch->execution_starts_on, 'ends_on' => $batch->execution_ends_on],
         ];
 
         return array_map(function (array $phase, int $index) use ($today): array {
