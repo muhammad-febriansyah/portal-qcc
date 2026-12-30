@@ -139,11 +139,10 @@ test('a proposal downloads as a filled presentation', function () {
         ->and($content)->toContain('<a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill><a:ln w="9525"><a:solidFill><a:srgbClr val="D6DEE6"/></a:solidFill></a:ln>', '<a:blip r:embed=')
         ->and(implode('', $slides))->not->toMatch('/effectRef idx="[1-9]"/')
         ->and(implode('', $slides))->not->toContain('Aptos')
-        ->and(slideText($schedule))->toContain('Jan-27', 'Feb-27', 'Start Date', 'Finish Date', 'Deliverable Result', '4 Jan 2027', '15 Jan 2027', 'Tema terpilih', '5. Membuat Rencana Perbaikan')
-        // The proposal plans steps 1 to 5 only.
-        ->and(slideText($schedule))->not->toContain('6. Implementasi', 'Hasil implementasi', 'Mar-27')
-        // Step 1 runs through weeks 1-3 of January, step 2 through weeks 3-4.
-        ->and(substr_count($bodyRows, '<a:srgbClr val="'.ProposalPresentationBuilder::PRIMARY.'"/></a:solidFill></a:tcPr>'))->toBe(5)
+        ->and(slideText($schedule))->toContain('Jan-27', 'Feb-27', 'Start Date', 'Finish Date', 'Deliverable Result', '4 Jan 2027', '15 Jan 2027', 'Tema terpilih', '6. Implementasi', 'Hasil implementasi', '8. Standarisasi')
+        ->and(slideText($schedule))->not->toContain('Mar-27')
+        // Step 1 runs through weeks 1-3 of January, step 2 through weeks 3-4, step 6 through all of February.
+        ->and(substr_count($bodyRows, '<a:srgbClr val="'.ProposalPresentationBuilder::PRIMARY.'"/></a:solidFill></a:tcPr>'))->toBe(9)
         ->and(slideText($approval))->toContain('MENTOR', 'Citra Mentor', 'Dodi Mentor', 'DIV IT HEAD', 'Disetujui 7 Nov 2026')
         ->and(slideText($approval))->not->toContain('Budi Owner')
         ->and(slideText($approval))->not->toContain('Owner QCC')
@@ -216,7 +215,7 @@ function completeDraft(User $proposer): Project
             'step_number' => $step->value,
             'start_date' => now()->addWeeks($step->value - 1)->toDateString(),
             'target_date' => now()->addWeeks($step->value)->toDateString(),
-        ], QccStep::proposalSteps()),
+        ], QccStep::cases()),
     ]);
     DB::table('project_requirements')->insert([
         'project_id' => $project->id,

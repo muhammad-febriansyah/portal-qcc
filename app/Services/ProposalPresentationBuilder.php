@@ -19,7 +19,7 @@ use ZipArchive;
  * Builds the proposal deck on the "QCC Batch 4 New Concept" template
  * (resources/templates/proposal-presentation.pptx): a cover, two proposal slides laid out as in
  * the template (title and theme above the background & baseline data; target beside the scope
- * and the cost projection), the planned QCC steps 1–5 as a weekly gantt table, the approval
+ * and the cost projection), the planned QCC steps 1–8 as a weekly gantt table, the approval
  * slide and a closing slide.
  *
  * Nothing is ever cut short: text that does not fit its card continues on a following
@@ -679,7 +679,7 @@ class ProposalPresentationBuilder
     }
 
     /**
-     * The QCC steps planned in the proposal (1–5) with their dates and the weeks they run
+     * The QCC steps planned in the proposal (1–8) with their dates and the weeks they run
      * through, and the months shown: from the month of the first date to the month of the last.
      *
      * @return array{months: list<string>, steps: list<array{label: string, start: string, finish: string, deliverable: string, bars: list<bool>}>}
@@ -690,7 +690,7 @@ class ProposalPresentationBuilder
         $steps = [];
         $previousFinish = null;
 
-        foreach (QccStep::proposalSteps() as $step) {
+        foreach (QccStep::cases() as $step) {
             $row = (array) $timeline->get($step->value, []);
             $finish = $this->parseDate($row['target_date'] ?? null);
             $start = $this->parseDate($row['start_date'] ?? null)

@@ -189,7 +189,7 @@ const steps: StepDefinition[] = [
         number: 5,
         label: 'Timeline',
         description:
-            'Tentukan tanggal mulai, target selesai, dan deliverable step 1–5 QCC.',
+            'Tentukan tanggal mulai, target selesai, dan deliverable step 1–8 QCC.',
     },
     {
         number: 6,
@@ -306,6 +306,9 @@ const stepDeliverableExamples: Record<number, string> = {
     3: 'Daftar potensi penyebab, diagram Fishbone (5M+1E)',
     4: 'Hasil validasi penyebab, diagram Pareto',
     5: 'Action plan 5W+1H',
+    6: 'Bukti implementasi, dokumentasi before-after',
+    7: 'Perbandingan baseline vs aktual, pencapaian target, benefit improvement',
+    8: 'SOP/standar kerja terbaru, rencana sustainability, tindak lanjut',
 };
 
 export default function ProposalWizard({
@@ -825,7 +828,7 @@ export default function ProposalWizard({
                 <div className="grid gap-6">
                     <SectionTitle
                         title="Timeline"
-                        description="Tanggal mulai, target selesai, dan hasil (deliverable) step 1 sampai 5 QCC, hingga rencana perbaikan dibuat. Step boleh berjalan bersamaan, jadi tanggalnya boleh tumpang tindih. Target selesai menjadi target step saat proyek berjalan."
+                        description="Tanggal mulai, target selesai, dan hasil (deliverable) step 1 sampai 8 QCC. Step boleh berjalan bersamaan, jadi tanggalnya boleh tumpang tindih. Target selesai menjadi target step saat proyek berjalan."
                     />
                     <div className="grid gap-4">
                         {qccSteps.map((qccStep, index) => (

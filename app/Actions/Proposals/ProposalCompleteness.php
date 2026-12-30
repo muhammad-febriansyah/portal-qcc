@@ -40,7 +40,7 @@ class ProposalCompleteness
             }
         }
 
-        $proposalSteps = array_map(fn (QccStep $step): int => $step->value, QccStep::proposalSteps());
+        $proposalSteps = array_map(fn (QccStep $step): int => $step->value, QccStep::cases());
         $plannedSteps = array_filter(
             $project->step_timeline_json ?? [],
             fn (array $step): bool => in_array((int) ($step['step_number'] ?? 0), $proposalSteps, true)

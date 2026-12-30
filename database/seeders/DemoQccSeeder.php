@@ -261,6 +261,9 @@ class DemoQccSeeder extends Seeder
             QccStep::PossibleCauses->value => 'Diagram sebab-akibat',
             QccStep::DominantCauses->value => 'Diagram Pareto sebab dominan',
             QccStep::ImprovementPlan->value => 'Rencana perbaikan dengan PIC',
+            QccStep::Implementation->value => 'Bukti implementasi perbaikan',
+            QccStep::Evaluation->value => 'Perbandingan sebelum dan sesudah',
+            QccStep::Standardization->value => 'SOP baru dan rencana pencegahan',
         ];
 
         return array_map(fn (QccStep $step): array => [
@@ -268,7 +271,7 @@ class DemoQccSeeder extends Seeder
             'start_date' => $batch->starts_on->copy()->addWeeks(($step->value - 1) * 2)->toDateString(),
             'target_date' => $batch->starts_on->copy()->addWeeks($step->value * 2)->toDateString(),
             'deliverable' => $deliverables[$step->value],
-        ], QccStep::proposalSteps());
+        ], QccStep::cases());
     }
 
     /**
