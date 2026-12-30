@@ -50,7 +50,19 @@ const sharedSections: NavSection[] = [
 ];
 
 const roleSections: Record<string, NavSection[]> = {
-    'Super Admin': [],
+    'Super Admin': [
+        {
+            title: 'Program',
+            items: [
+                {
+                    title: 'Proposal QCC',
+                    href: proposalsIndex(),
+                    icon: FileText,
+                    permission: 'projects.view',
+                },
+            ],
+        },
+    ],
     'Owner QCC': [
         {
             title: 'Program',
