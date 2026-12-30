@@ -194,3 +194,36 @@ test('the index carries both the proposal table and my own drafts', function () 
             ->where('proposals.data.0.can_find_candidates', false)
             ->where('can_manage_teams', true));
 });
+
+test('Owner QCC and Super Admin delete a draft proposal from the list', function (string $role) {
+    $draft = Project::factory()->status(ProposalStatus::Draft)->create();
+    $viewer = proposalViewer($role);
+
+    $this->actingAs($viewer)->get(route('proposals.index'))
+        ->assertInertia(fn (Assert $page) => $page->where('proposals.data.0.can_delete', true));
+    $this->delete(route('proposals.destroy', $draft))->assertRedirect(route('proposals.index'));
+
+    $this->assertSoftDeleted($draft);
+    $this->assertDatabaseHas('audit_logs', ['event' => 'proposal.deleted', 'actor_id' => $viewer->id]);
+    $this->get(route('proposals.index'))
+        ->assertInertia(fn (Assert $page) => $page->has('proposals.data', 0));
+})->with(['Owner QCC', 'Super Admin']);
+
+test('a proposal past the draft status is not deleted', function (ProposalStatus $status) {
+    $project = Project::factory()->status($status)->create();
+
+    $this->actingAs(proposalViewer())->get(route('proposals.index'))
+        ->assertInertia(fn (Assert $page) => $page->where('proposals.data.0.can_delete', false));
+    $this->delete(route('proposals.destroy', $project))->assertSessionHasErrors('proposal');
+
+    $this->assertNotSoftDeleted($project);
+})->with([ProposalStatus::Submitted, ProposalStatus::Approved]);
+
+test('other roles cannot delete a proposal, not even their own draft', function (string $role) {
+    $user = proposalViewer($role, viewAny: false);
+    $draft = Project::factory()->status(ProposalStatus::Draft)->create(['proposer_id' => $user->id]);
+
+    $this->actingAs($user)->delete(route('proposals.destroy', $draft))->assertForbidden();
+
+    $this->assertNotSoftDeleted($draft);
+})->with(['Team Leader', 'Mentor']);

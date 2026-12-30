@@ -154,6 +154,7 @@ class AuditDescriber
             'proposal.approve' => "{$actor} menyetujui proposal {$subject}",
             'proposal.request.revision' => "{$actor} meminta revisi proposal {$subject}",
             'proposal.reject' => "{$actor} menolak proposal {$subject}",
+            'proposal.deleted' => "{$actor} menghapus proposal {$subject}",
             'proposal.reset' => "{$actor} mengembalikan proposal {$subject} ke draft",
             'system_setting.created' => "{$actor} menambahkan pengaturan sistem {$subject}".$fields,
             'system_setting.updated' => "{$actor} mengubah pengaturan sistem {$subject}".$fields,

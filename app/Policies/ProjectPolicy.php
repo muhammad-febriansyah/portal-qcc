@@ -66,8 +66,16 @@ class ProjectPolicy
     public function reset(User $user, Project $project): bool
     {
         return $user->hasAnyRole(['Super Admin', 'Owner QCC'])
-            && $user->can('projects.viewAny')
-            && $this->view($user, $project);
+            && $user->can('projects.view')
+            && $user->can('projects.viewAny');
+    }
+
+    /**
+     * Delete a draft proposal; only the people who may reset one.
+     */
+    public function delete(User $user, Project $project): bool
+    {
+        return $this->reset($user, $project);
     }
 
     public function updateStep(User $user, Project $project): bool

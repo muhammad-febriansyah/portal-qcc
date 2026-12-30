@@ -12,6 +12,7 @@ import {
     PencilLine,
     Plus,
     Send,
+    Trash2,
     UsersRound,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
@@ -37,7 +38,14 @@ import {
 import type { BadgeVariant } from '@/lib/badge-variants';
 import { dashboard } from '@/routes';
 import { show as showSteps } from '@/routes/projects/steps';
-import { candidates, create, edit, index, show } from '@/routes/proposals';
+import {
+    candidates,
+    create,
+    destroy,
+    edit,
+    index,
+    show,
+} from '@/routes/proposals';
 import { proposals as exportProposals } from '@/routes/exports';
 import { index as teamFormationIndex } from '@/routes/team-formation';
 
@@ -60,6 +68,7 @@ type ProposalRow = {
     status: string;
     can_find_candidates: boolean;
     can_edit_draft: boolean;
+    can_delete: boolean;
     updated_at: string | null;
 };
 
@@ -382,6 +391,20 @@ export default function ProposalsIndex({
                                         onSelect: () =>
                                             router.visit(
                                                 candidates.url(proposal.id),
+                                            ),
+                                    },
+                                    {
+                                        label: 'Hapus',
+                                        icon: Trash2,
+                                        destructive: true,
+                                        hidden: !proposal.can_delete,
+                                        confirmTitle: 'Hapus proposal?',
+                                        confirmDescription: `Proposal ${proposal.code} "${proposal.title}" dari ${proposal.proposer ?? 'pengaju'} akan dihapus dari portal dan tidak bisa dikembalikan lewat aplikasi.`,
+                                        confirmLabel: 'Hapus',
+                                        onSelect: () =>
+                                            router.delete(
+                                                destroy.url(proposal.id),
+                                                { preserveScroll: true },
                                             ),
                                     },
                                 ]}
