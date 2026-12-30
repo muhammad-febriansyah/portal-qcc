@@ -60,6 +60,16 @@ class ProjectPolicy
             && $project->proposer_id === $user->id;
     }
 
+    /**
+     * Put a proposal back to draft for its proposer.
+     */
+    public function reset(User $user, Project $project): bool
+    {
+        return $user->hasAnyRole(['Super Admin', 'Owner QCC'])
+            && $user->can('projects.viewAny')
+            && $this->view($user, $project);
+    }
+
     public function updateStep(User $user, Project $project): bool
     {
         return $user->can('projects.update') && $this->isActiveMember($user, $project);

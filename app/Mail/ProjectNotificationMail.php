@@ -33,6 +33,7 @@ class ProjectNotificationMail extends Mailable
         'APPROVE' => 'Proposal disetujui',
         'REQUEST_REVISION' => 'Proposal perlu revisi',
         'REJECT' => 'Proposal ditolak',
+        'RESET' => 'Proposal dikembalikan ke draft',
         'REVIEW_STARTED' => 'Review dimulai',
         'STEP_SUBMITTED' => 'Step QCC diajukan',
         'STEP_APPROVED' => 'Step QCC disetujui',

@@ -218,10 +218,10 @@ class ProposalPresentationBuilder
     {
         $proposer = $project->proposer;
         $batch = $project->batch;
-        $approval = $project->reviewDecisions
-            ->where('decision', 'APPROVE')
-            ->sortByDesc('decided_at')
-            ->first();
+        // A proposal reset to draft keeps its old approval in the history.
+        $approval = $project->proposal_status === ProposalStatus::Approved
+            ? $project->reviewDecisions->where('decision', 'APPROVE')->sortByDesc('decided_at')->first()
+            : null;
 
         return [
             'batch_name' => Str::upper($batch?->name ?? 'QCC'),

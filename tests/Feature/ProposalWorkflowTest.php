@@ -370,3 +370,73 @@ test('reviewers and mentors can no longer be assigned by hand', function () {
     $this->post('/admin/reviewer-assignments', ['project_id' => $project->id])->assertNotFound();
     $this->post("/projects/{$project->id}/mentoring/assignments", ['mentor_id' => $owner->id])->assertNotFound();
 });
+
+test('Owner QCC and Super Admin reset an approved proposal to a draft its proposer can submit again', function (string $role) {
+    [$project, $proposer, $reviewer] = preparedProposal();
+    $reviewer->syncRoles([Role::findOrCreate($role, 'web')]);
+    $this->actingAs($proposer)->post(route('proposals.submit', $project));
+    $this->actingAs($reviewer)->post(route('proposals.review.start', $project));
+    $this->post(route('proposals.review.decide', $project), ['decision' => 'APPROVE'])->assertSessionHasNoErrors();
+
+    $this->get(route('proposals.show', $project))
+        ->assertInertia(fn (Assert $page) => $page->where('proposal.can_reset', true));
+    $this->post(route('proposals.reset', $project), ['reason' => 'Lengkapi step 6 sampai 8.'])
+        ->assertSessionHasNoErrors()
+        ->assertRedirect(route('proposals.show', $project));
+
+    expect($project->fresh())
+        ->proposal_status->toBe(ProposalStatus::Draft)
+        ->submitted_at->toBeNull()
+        ->approved_at->toBeNull()
+        ->background->toBe('Latar belakang, baseline 10 jam')
+        ->and($project->steps()->count())->toBe(0)
+        ->and($project->members()->wherePivot('status', 'ACTIVE')->count())->toBe(0)
+        ->and(TeamMatchingRun::query()->where('project_id', $project->id)->whereNotNull('confirmed_at')->exists())->toBeFalse()
+        ->and(ReviewDecision::query()->where('project_id', $project->id)->latest('id')->first())
+        ->decision->toBe('RESET')
+        ->reason->toBe('Lengkapi step 6 sampai 8.')
+        ->and(AuditLog::query()->where('event', 'proposal.reset')->exists())->toBeTrue()
+        ->and($proposer->notifications()->where('data->decision', 'RESET')->value('data')['message'])->toContain('Catatan: Lengkapi step 6 sampai 8.');
+
+    $this->get(route('proposals.show', $project))
+        ->assertInertia(fn (Assert $page) => $page->where('proposal.can_reset', false));
+
+    $this->actingAs($proposer)->post(route('proposals.submit', $project))->assertSessionHasNoErrors();
+    $this->actingAs($reviewer)->post(route('proposals.review.start', $project))->assertSessionHasNoErrors();
+    $this->post(route('proposals.review.decide', $project), ['decision' => 'APPROVE'])->assertSessionHasNoErrors();
+    expect($project->steps()->count())->toBe(8);
+})->with(['Owner QCC', 'Super Admin']);
+
+test('a proposal whose execution has started cannot be reset', function () {
+    [$project, $proposer, $reviewer] = preparedProposal();
+    $this->actingAs($proposer)->post(route('proposals.submit', $project));
+    $this->actingAs($reviewer)->post(route('proposals.review.start', $project));
+    $this->post(route('proposals.review.decide', $project), ['decision' => 'APPROVE']);
+    $project->steps()->where('step_number', 1)->update(['status' => 'IN_PROGRESS']);
+
+    $this->post(route('proposals.reset', $project))->assertSessionHasErrors('proposal');
+
+    expect($project->fresh()->proposal_status)->toBe(ProposalStatus::Approved)
+        ->and($project->steps()->count())->toBe(8)
+        ->and($project->members()->wherePivot('status', 'ACTIVE')->count())->toBe(2);
+});
+
+test('a proposal its proposer can already edit is not reset', function (ProposalStatus $status) {
+    [$project, , $reviewer] = preparedProposal();
+    $project->forceFill(['proposal_status' => $status])->save();
+
+    $this->actingAs($reviewer)->post(route('proposals.reset', $project))->assertSessionHasErrors('proposal');
+
+    expect($project->members()->wherePivot('status', 'ACTIVE')->count())->toBe(2);
+})->with([ProposalStatus::Draft, ProposalStatus::RevisionRequired]);
+
+test('proposers and mentors cannot reset a proposal', function () {
+    [$project, $proposer, $reviewer] = preparedProposal();
+    $reviewer->syncRoles([Role::findOrCreate('Mentor', 'web')]);
+    $this->actingAs($proposer)->post(route('proposals.submit', $project));
+
+    $this->post(route('proposals.reset', $project))->assertForbidden();
+    $this->actingAs($reviewer)->post(route('proposals.reset', $project))->assertForbidden();
+
+    expect($project->fresh()->proposal_status)->toBe(ProposalStatus::Submitted);
+});

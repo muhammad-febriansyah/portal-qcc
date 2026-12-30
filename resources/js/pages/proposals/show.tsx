@@ -9,6 +9,7 @@ import {
     Eye,
     FileText,
     PencilLine,
+    RotateCcw,
     Paperclip,
     Presentation,
     ClipboardCheck,
@@ -89,6 +90,7 @@ type Proposal = {
     team_status_message: string | null;
     can_start_review: boolean;
     can_decide: boolean;
+    can_reset: boolean;
     review_history: {
         id: number;
         decision: string;
@@ -144,6 +146,8 @@ export default function ProposalShow({ proposal }: Props) {
         decision: 'APPROVE',
         reason: '',
     });
+    const [resetOpen, setResetOpen] = useState(false);
+    const resetForm = useForm<{ reason: string }>({ reason: '' });
     const { errors } = usePage().props as { errors: Record<string, string> };
     const latestRevision = proposal.review_history
         .filter((item) => item.decision === 'REQUEST_REVISION')
@@ -161,6 +165,18 @@ export default function ProposalShow({ proposal }: Props) {
                 setDecisionOpen(false);
                 decisionForm.reset();
             },
+        });
+    }
+
+    function submitReset(event: FormEvent<HTMLFormElement>): void {
+        event.preventDefault();
+        resetForm.post(proposalRoutes.reset.url(proposal.id), {
+            preserveScroll: true,
+            // A refusal is shown in the alert at the top of the page.
+            onError: (formErrors) => {
+                if (!formErrors.reason) setResetOpen(false);
+            },
+            onSuccess: () => setResetOpen(false),
         });
     }
 
@@ -210,6 +226,18 @@ export default function ProposalShow({ proposal }: Props) {
                                     {proposal.status === 'REVISION_REQUIRED'
                                         ? 'Edit untuk revisi'
                                         : 'Lanjutkan draft'}
+                                </Button>
+                            )}
+                            {proposal.can_reset && (
+                                <Button
+                                    variant="outline"
+                                    onClick={() => {
+                                        resetForm.resetAndClearErrors();
+                                        setResetOpen(true);
+                                    }}
+                                >
+                                    <RotateCcw data-icon="inline-start" />
+                                    Reset ke draft
                                 </Button>
                             )}
                             {proposal.can_find_candidates && (
@@ -819,6 +847,65 @@ export default function ProposalShow({ proposal }: Props) {
                     </form>
                 </DialogContent>
             </Dialog>
+            <Dialog open={resetOpen} onOpenChange={setResetOpen}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Reset proposal ke draft?</DialogTitle>
+                        <DialogDescription>
+                            {proposal.proposer ?? 'Pengaju'} bisa mengedit dan
+                            mengajukan ulang proposal ini. Isi proposal,
+                            lampiran, dan riwayat review tetap tersimpan.
+                            {proposal.has_team &&
+                                ' Susunan tim dilepas dan perlu dibentuk lagi setelah proposal disetujui.'}
+                        </DialogDescription>
+                    </DialogHeader>
+                    <form onSubmit={submitReset} className="space-y-4">
+                        <div className="space-y-2">
+                            <Label htmlFor="reset-reason">
+                                Catatan untuk pengaju
+                                <span className="font-normal text-muted-foreground">
+                                    {' '}
+                                    (opsional)
+                                </span>
+                            </Label>
+                            <Textarea
+                                id="reset-reason"
+                                value={resetForm.data.reason}
+                                onChange={(event) =>
+                                    resetForm.setData(
+                                        'reason',
+                                        event.target.value,
+                                    )
+                                }
+                                maxLength={5000}
+                                rows={3}
+                            />
+                            {resetForm.errors.reason && (
+                                <p className="text-sm text-destructive">
+                                    {resetForm.errors.reason}
+                                </p>
+                            )}
+                        </div>
+                        <DialogFooter>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => setResetOpen(false)}
+                            >
+                                Batal
+                            </Button>
+                            <Button
+                                type="submit"
+                                disabled={resetForm.processing}
+                            >
+                                {resetForm.processing
+                                    ? 'Mereset...'
+                                    : 'Reset ke draft'}
+                            </Button>
+                        </DialogFooter>
+                    </form>
+                </DialogContent>
+            </Dialog>
             <Dialog
                 open={previewAttachment !== null}
                 onOpenChange={(open) => {
@@ -865,4 +952,5 @@ const decisionLabels: Record<string, string> = {
     APPROVE: 'Proposal disetujui',
     REQUEST_REVISION: 'Revisi diminta',
     REJECT: 'Proposal ditolak',
+    RESET: 'Dikembalikan ke draft',
 };

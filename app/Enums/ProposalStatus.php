@@ -39,6 +39,14 @@ enum ProposalStatus: string
     }
 
     /**
+     * Drafts and proposals under revision are already open to their proposer.
+     */
+    public function canBeReset(): bool
+    {
+        return ! in_array($this, [self::Draft, self::RevisionRequired], true);
+    }
+
+    /**
      * @return array<int, array{value: string, label: string}>
      */
     public static function options(): array
