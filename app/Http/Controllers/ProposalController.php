@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Proposals\DeleteProposal;
 use App\Actions\Proposals\ProposalCompleteness;
 use App\Actions\Proposals\ResetProposal;
 use App\Actions\Proposals\ReviewProposal;
@@ -69,6 +70,9 @@ class ProposalController extends Controller
         $canFindCandidates = fn (Project $project): bool => $project->proposal_status->allowsTeamFormation()
             && ($user->can('projects.viewAny') || ($user->hasRole('Team Leader') && $project->proposer_id === $user->id));
 
+        $canDelete = fn (Project $project): bool => $project->proposal_status === ProposalStatus::Draft
+            && $user->can('delete', $project);
+
         $drafts = Project::query()
             ->with('batch:id,name')
             ->where('proposer_id', $user->id)
@@ -98,6 +102,7 @@ class ProposalController extends Controller
                 'members_count' => $project->members_count,
                 'status' => $project->proposal_status->value,
                 'can_find_candidates' => $canFindCandidates($project),
+                'can_delete' => $canDelete($project),
                 'can_edit_draft' => in_array($project->proposal_status, [ProposalStatus::Draft, ProposalStatus::RevisionRequired], true)
                     && $project->proposer_id === $user->id,
                 'can_submit' => $project->proposer_id === $user->id
@@ -364,6 +369,17 @@ class ProposalController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Proposal dikembalikan ke draft.']);
 
         return to_route('proposals.show', $project);
+    }
+
+    public function destroy(Project $project, DeleteProposal $delete): RedirectResponse
+    {
+        Gate::authorize('delete', $project);
+
+        $delete->handle($project);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Proposal berhasil dihapus.']);
+
+        return to_route('proposals.index');
     }
 
     /**
