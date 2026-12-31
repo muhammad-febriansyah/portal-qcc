@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Proposals\InitializeProjectSteps;
 use App\Enums\ProposalStatus;
 use App\Models\Organization;
 use App\Models\Project;
@@ -209,15 +210,32 @@ test('Owner QCC and Super Admin delete a draft proposal from the list', function
         ->assertInertia(fn (Assert $page) => $page->has('proposals.data', 0));
 })->with(['Owner QCC', 'Super Admin']);
 
-test('a proposal past the draft status is not deleted', function (ProposalStatus $status) {
+test('a proposal past the draft status is deleted from its own page', function (ProposalStatus $status) {
     $project = Project::factory()->status($status)->create();
+    app(InitializeProjectSteps::class)->handle($project);
+    $viewer = proposalViewer();
+    joinProject($project, $viewer, 'LEADER');
 
-    $this->actingAs(proposalViewer())->get(route('proposals.index'))
+    $this->actingAs($viewer)->get(route('proposals.index'))
         ->assertInertia(fn (Assert $page) => $page->where('proposals.data.0.can_delete', false));
-    $this->delete(route('proposals.destroy', $project))->assertSessionHasErrors('proposal');
+    $this->get(route('proposals.show', $project))
+        ->assertInertia(fn (Assert $page) => $page->where('proposal.can_delete', true));
+    $this->delete(route('proposals.destroy', $project))->assertRedirect(route('proposals.index'));
+
+    $this->assertSoftDeleted($project);
+    $this->get(route('dashboard'))->assertOk();
+    $this->get(route('proposals.show', $project))->assertNotFound();
+})->with([ProposalStatus::Submitted, ProposalStatus::Approved]);
+
+test('a proposal whose execution has started is not deleted', function () {
+    $project = Project::factory()->status(ProposalStatus::Approved)->create();
+    app(InitializeProjectSteps::class)->handle($project);
+    $project->steps()->where('step_number', 1)->update(['status' => 'IN_PROGRESS']);
+
+    $this->actingAs(proposalViewer())->delete(route('proposals.destroy', $project))->assertSessionHasErrors('proposal');
 
     $this->assertNotSoftDeleted($project);
-})->with([ProposalStatus::Submitted, ProposalStatus::Approved]);
+});
 
 test('other roles cannot delete a proposal, not even their own draft', function (string $role) {
     $user = proposalViewer($role, viewAny: false);

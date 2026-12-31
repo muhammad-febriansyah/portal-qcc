@@ -71,7 +71,7 @@ class ProjectPolicy
     }
 
     /**
-     * Delete a draft proposal; only the people who may reset one.
+     * Delete a proposal; only the people who may reset one.
      */
     public function delete(User $user, Project $project): bool
     {
