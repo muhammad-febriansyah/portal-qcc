@@ -3,15 +3,12 @@
 namespace App\Actions\Proposals;
 
 use App\Enums\ProposalStatus;
-use App\Enums\StepStatus;
 use App\Models\Project;
 use App\Models\ReviewDecision;
-use App\Models\ScoringRun;
 use App\Models\TeamMatchingRun;
 use App\Models\User;
 use App\Notifications\ProposalWorkflowNotification;
 use App\Services\AuditService;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -34,7 +31,7 @@ class ResetProposal
                 throw ValidationException::withMessages(['proposal' => 'Proposal ini masih bisa diedit pengajunya, jadi tidak perlu direset.']);
             }
 
-            if ($this->executionHasStarted($project)) {
+            if ($project->executionHasStarted()) {
                 throw ValidationException::withMessages(['proposal' => 'Proposal tidak bisa direset karena pengerjaan proyeknya sudah berjalan (step, evidence, laporan, risiko, tindakan, atau scoring sudah terisi).']);
             }
 
@@ -88,21 +85,5 @@ class ResetProposal
                 )));
             }
         });
-    }
-
-    private function executionHasStarted(Project $project): bool
-    {
-        return $project->steps()
-            ->where(fn (Builder $step): Builder => $step
-                ->where('status', '!=', StepStatus::NotStarted->value)
-                ->orWhere('lock_version', '>', 0)
-                ->orWhereHas('histories'))
-            ->exists()
-            || $project->evidence()->exists()
-            || $project->biweeklyReports()->exists()
-            || $project->mentoringReports()->exists()
-            || $project->risks()->exists()
-            || $project->actionItems()->exists()
-            || ScoringRun::query()->where('project_id', $project->id)->exists();
     }
 }

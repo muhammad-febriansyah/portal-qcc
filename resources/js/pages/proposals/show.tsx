@@ -10,6 +10,7 @@ import {
     FileText,
     PencilLine,
     RotateCcw,
+    Trash2,
     Paperclip,
     Presentation,
     ClipboardCheck,
@@ -19,6 +20,16 @@ import {
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { PageHeader } from '@/components/page-header';
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -91,6 +102,7 @@ type Proposal = {
     can_start_review: boolean;
     can_decide: boolean;
     can_reset: boolean;
+    can_delete: boolean;
     review_history: {
         id: number;
         decision: string;
@@ -146,6 +158,7 @@ export default function ProposalShow({ proposal }: Props) {
         decision: 'APPROVE',
         reason: '',
     });
+    const [deleteOpen, setDeleteOpen] = useState(false);
     const [resetOpen, setResetOpen] = useState(false);
     const resetForm = useForm<{ reason: string }>({ reason: '' });
     const { errors } = usePage().props as { errors: Record<string, string> };
@@ -238,6 +251,15 @@ export default function ProposalShow({ proposal }: Props) {
                                 >
                                     <RotateCcw data-icon="inline-start" />
                                     Reset ke draft
+                                </Button>
+                            )}
+                            {proposal.can_delete && (
+                                <Button
+                                    variant="destructive"
+                                    onClick={() => setDeleteOpen(true)}
+                                >
+                                    <Trash2 data-icon="inline-start" />
+                                    Hapus
                                 </Button>
                             )}
                             {proposal.can_find_candidates && (
@@ -847,6 +869,36 @@ export default function ProposalShow({ proposal }: Props) {
                     </form>
                 </DialogContent>
             </Dialog>
+            <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Hapus proposal?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            Proposal {proposal.code} dari{' '}
+                            {proposal.proposer ?? 'pengaju'} akan dihapus dari
+                            portal
+                            {proposal.has_team && ' beserta susunan timnya'} dan
+                            tidak bisa dikembalikan lewat aplikasi.
+                            {proposal.can_reset &&
+                                ' Kalau pengaju hanya perlu mengedit, pakai Reset ke draft.'}
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Batal</AlertDialogCancel>
+                        <AlertDialogAction
+                            variant="destructive"
+                            onClick={() => {
+                                setDeleteOpen(false);
+                                router.delete(
+                                    proposalRoutes.destroy.url(proposal.id),
+                                );
+                            }}
+                        >
+                            Hapus
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
             <Dialog open={resetOpen} onOpenChange={setResetOpen}>
                 <DialogContent>
                     <DialogHeader>

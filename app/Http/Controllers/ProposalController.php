@@ -70,6 +70,7 @@ class ProposalController extends Controller
         $canFindCandidates = fn (Project $project): bool => $project->proposal_status->allowsTeamFormation()
             && ($user->can('projects.viewAny') || ($user->hasRole('Team Leader') && $project->proposer_id === $user->id));
 
+        // The list offers it for drafts only; other proposals are deleted from their own page.
         $canDelete = fn (Project $project): bool => $project->proposal_status === ProposalStatus::Draft
             && $user->can('delete', $project);
 
@@ -252,6 +253,7 @@ class ProposalController extends Controller
                     && $request->user()->can('reviewProposal', $project),
                 'can_reset' => $project->proposal_status->canBeReset()
                     && $request->user()->can('reset', $project),
+                'can_delete' => $request->user()->can('delete', $project),
                 'can_decide' => $project->proposal_status === ProposalStatus::UnderReview
                     && ($request->user()->can('reviewProposal', $project) || $request->user()->can('approveProposal', $project)),
                 'can_find_candidates' => $project->proposal_status->allowsTeamFormation()

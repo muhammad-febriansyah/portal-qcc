@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\ProposalStatus;
+use App\Enums\StepStatus;
 use App\Enums\ThemeCategory;
 use Database\Factories\ProjectFactory;
 use Illuminate\Database\Eloquent\Builder;
@@ -139,6 +140,26 @@ class Project extends Model
         return $this->belongsToMany(User::class, 'project_members')
             ->withPivot(['role_in_project', 'status', 'joined_at', 'left_at'])
             ->withTimestamps();
+    }
+
+    /**
+     * Whether the team already put work into the project. Such a project is never reset or
+     * deleted, so no work is lost.
+     */
+    public function executionHasStarted(): bool
+    {
+        return $this->steps()
+            ->where(fn (Builder $step): Builder => $step
+                ->where('status', '!=', StepStatus::NotStarted->value)
+                ->orWhere('lock_version', '>', 0)
+                ->orWhereHas('histories'))
+            ->exists()
+            || $this->evidence()->exists()
+            || $this->biweeklyReports()->exists()
+            || $this->mentoringReports()->exists()
+            || $this->risks()->exists()
+            || $this->actionItems()->exists()
+            || ScoringRun::query()->where('project_id', $this->id)->exists();
     }
 
     /**
